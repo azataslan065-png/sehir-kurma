@@ -76,7 +76,7 @@ body.inmenu .hud,body.inmenu #joy,body.inmenu #wheel,body.inmenu .ped,body.inmen
 <button class="go" id="bnew" style="display:none;background:#c0392b;color:#fff">🆕 Yeni Oyun</button>
 <button class="go" id="bhow" style="background:#3b82c4;color:#fff">📖 Nasıl Oynanır</button>
 <button class="go" id="bset" style="background:#3b82c4;color:#fff">⚙ Ayarlar</button>
-<button class="go" id="bcred" style="background:#3b82c4;color:#fff">ℹ Katkıda bulunanlar</button></div></div>
+</div></div>
 <div class="scr" id="how"><div class="box"><h2>📖 Nasıl Oynanır</h2><div style="font-size:14px;line-height:1.55">
 <b>Sürüş:</b> Sağ alttaki GAZ ve FREN pedallarını, sol alttaki direksiyonu kullan. D/R ileri-geri vites (araç durunca değişir), EL FRENİ ile park et.<br>
 <b>Araç değiştir:</b> üstteki ARAÇ düğmesi. Sarı işaret (ışık) hedefi gösterir.<br>
@@ -84,7 +84,7 @@ body.inmenu .hud,body.inmenu #joy,body.inmenu #wheel,body.inmenu .ped,body.inmen
 <b>Görevler:</b> 🏢 Şirket menüsünden dozer, yükleyici, forklift, greyder, silindir, pompa ve vinç görevleri al.<br>
 <b>Şirket:</b> Araç satın al, usta işe al (günlük maaş!), makineleri geliştir. Biten evler ve görevler mahalleyi büyütür.<br>
 <b>Ekran:</b> Boş yeri sürükleyerek kamerayı çevir. 🎥 kamerayı sıfırlar, 💡 farlar. Hava zaman zaman yağmurlu olur.</div></div></div>
-<div class="scr" id="pause"><div class="box menu" style="max-width:340px"><h2 style="text-align:center">⏸ Duraklatıldı</h2><button class="go" id="pres">▶ Devam</button><button class="go" id="pshop" style="background:#3b82c4;color:#fff">🏢 Şirket</button><button class="go" id="pset" style="background:#3b82c4;color:#fff">⚙ Ayarlar</button><button class="go" id="pcred" style="background:#3b82c4;color:#fff">ℹ Katkıda bulunanlar</button><button class="go" id="phome" style="background:#555;color:#fff">🏠 Ana Menü</button></div></div>
+<div class="scr" id="pause"><div class="box menu" style="max-width:340px"><h2 style="text-align:center">⏸ Duraklatıldı</h2><button class="go" id="pres">▶ Devam</button><button class="go" id="pshop" style="background:#3b82c4;color:#fff">🏢 Şirket</button><button class="go" id="pset" style="background:#3b82c4;color:#fff">⚙ Ayarlar</button><button class="go" id="phome" style="background:#555;color:#fff">🏠 Ana Menü</button></div></div>
 <div class="scr" id="settings"><div class="box"><h2>⚙ Ayarlar</h2>
 <div class="setrow"><span>Ses seviyesi</span><input type="range" id="svol" min="0" max="100"></div>
 <div class="setrow"><span>Konuşma sesleri</span><span class="seg" id="svoice"><button data-v="1">Açık</button><button data-v="0">Kapalı</button></span></div>
@@ -96,10 +96,6 @@ body.inmenu .hud,body.inmenu #joy,body.inmenu #wheel,body.inmenu .ped,body.inmen
 <div class="setrow"><span>Kayıtlı ilerlemeyi sıfırla</span><button class="go" id="sreset" style="background:#c0392b;color:#fff">Sıfırla</button></div>
 <div style="text-align:right;margin-top:12px"><button class="go" id="setx">Tamam</button></div></div></div>
 <div class="scr" id="shop"><div class="box"><h2>🏢 Şirket</h2><div id="shoplist"></div><div style="text-align:right;margin-top:12px"><button class="go" id="shopx">Kapat</button></div></div></div>
-<div class="scr" id="cred"><div class="box"><h2>Katkıda bulunanlar</h2><div style="font-size:13px;line-height:1.5">
-Construction Equipment LowPoly Free 3d models — GOGA (sketchfab.com/gigabate), CC BY 4.0<br>
-Worker — Quaternius (CC0)<br>İnşaat ekskavatörü modeli — kullanıcı tarafından sağlanmıştır<br>Şehir paketi (bina, araç, prop, karakter) — Poly Pizza paketi, kullanıcı tarafından sağlanmıştır<br>
-Three.js — MIT</div><div style="text-align:right;margin-top:12px"><button class="go" id="credx">Kapat</button></div></div></div>
 <div class="scr" id="pay"><div class="box" style="text-align:center"><h2 id="paytitle">Ev tamam!</h2><div id="paytxt" style="font-size:16px;line-height:1.6"></div><div style="margin-top:14px"><button class="go" id="payx">Devam</button></div></div></div>
 <script>/**
  * @license
@@ -1028,14 +1024,14 @@ function applyCtrl(){document.body.classList.toggle('joy',SET.ctrl==='joy')}
 function applyVol(){if(AU.master)AU.master.gain.value=AU.on?SET.vol/100:0}
 let PAUSED=false;
 function setPause(p){PAUSED=p;$('pause').style.display=p?'flex':'none';if(AU.ctx){if(p)AU.ctx.suspend();else AU.ctx.resume()}if(p){try{speechSynthesis.cancel()}catch(e){}}}
-function togglePause(){if(!gameOn)return;const anyOpen=['shop','settings','cred','pay'].some(i=>$(i).style.display==='flex');if(anyOpen){const was=shopPaused;['shop','settings','cred'].forEach(i=>$(i).style.display='none');closeShopPause();if(!was&&!PAUSED)setPause(true);return}setPause(!PAUSED)}
+function togglePause(){if(!gameOn)return;const anyOpen=['shop','settings','pay'].some(i=>$(i).style.display==='flex');if(anyOpen){const was=shopPaused;['shop','settings'].forEach(i=>$(i).style.display='none');closeShopPause();if(!was&&!PAUSED)setPause(true);return}setPause(!PAUSED)}
 $('bpause').onclick=()=>setPause(true);$('pres').onclick=()=>setPause(false);
 $('pshop').onclick=()=>{auInit();openShop()};$('shopx').onclick=()=>{$('shop').style.display='none';closeShopPause()};$('bco').onclick=()=>{auInit();openShop()};
 $('bset').onclick=()=>{syncSettingsUI();$('settings').style.display='flex'};$('bhow').onclick=()=>$('how').style.display='flex';
 $('how').onclick=()=>$('how').style.display='none';
 $('phome').onclick=()=>{save();location.reload()};
 $('bnew').onclick=()=>{if(confirm('Kayıtlı ilerleme silinip yeni oyun başlasın mı?')){try{localStorage.removeItem('sehirkurma1')}catch(e){}location.reload()}};
-$('pcred').onclick=()=>$('cred').style.display='flex';$('bcred').onclick=()=>$('cred').style.display='flex';$('credx').onclick=()=>$('cred').style.display='none';
+
 $('pset').onclick=()=>{syncSettingsUI();$('settings').style.display='flex'};$('setx').onclick=()=>{$('settings').style.display='none';saveSet()};
 function segSet(id,val){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('sel',b.dataset.v==String(val)))}
 function syncSettingsUI(){$('svol').value=SET.vol;$('ssens').value=SET.sens;$('scam').value=SET.cam;segSet('svoice',SET.voice);segSet('sctrl',SET.ctrl);segSet('sq',SET.q);segSet('swx',SET.wx)}
@@ -1080,7 +1076,7 @@ function assignWorkers(){const J=G.job;W.npcs.filter(n=>n.kind==='worker').forEa
   window.__sk={G,W,SAVE,doAction,stageTo,setActive,get active(){return activeV},IN,startGame:()=>{$('bgo').click()},terrain,JOBS,endJob,up,TASKS,startTask,openShop,WTH,TRAF,MACH,dayEnd,hoodLevel,taskStep};
   requestAnimationFrame(frame);
 })().catch(e=>{$('loadtxt').textContent='Hata: '+e.message;console.error(e)});
-window.sehirGeri=function(){if(!gameOn)return false;const op=['shop','settings','cred'].filter(i=>$(i).style.display==='flex');if(op.length){op.forEach(i=>$(i).style.display='none');closeShopPause();return true}if(!PAUSED){setPause(true);return true}return false};
+window.sehirGeri=function(){if(!gameOn)return false;const op=['shop','settings'].filter(i=>$(i).style.display==='flex');if(op.length){op.forEach(i=>$(i).style.display='none');closeShopPause();return true}if(!PAUSED){setPause(true);return true}return false};
 
 </script>
 </body></html>
