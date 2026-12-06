@@ -74,6 +74,7 @@ body.inmenu .hud,body.inmenu #joy,body.inmenu #wheel,body.inmenu .ped,body.inmen
 <div id="joy"><i></i></div><div id="wheel"><div id="wheelimg"><i></i></div></div><button class="ped" id="brake">FREN</button><button class="ped" id="gas">GAZ</button><button class="rb" id="gear">D</button><button class="rb" id="hb">EL<br>FRENİ</button><button id="horn" class="rb">📣</button><button id="lamp">💡</button><button id="camr">🎥</button><div class="hud" id="spd">0 km/h · D</div><button id="act" class="off">—</button>
 <div class="scr" id="start"><div class="box menu" style="text-align:center;background:#0000;border:0;max-width:380px;overflow:visible"><h1 style="margin:0">ŞEHİR KURMA</h1><div style="opacity:.85;margin:4px 0 12px;font-size:14px">Makineleri sür, evleri kur, mahalleyi büyüt.</div>
 <div id="loadwrap"><div id="loadbar"><i></i></div><div id="loadtxt" style="font-size:13px;opacity:.7;margin-bottom:8px">Yükleniyor…</div></div>
+<div id="modesel" style="display:flex;gap:8px;margin:8px 0;justify-content:center"><button class="go" id="msp">👤 Tek Oyunculu</button><button class="go" id="mmp">👥 Çok Oyunculu</button></div>
 <button class="go" id="bgo" style="display:none">▶ OYNA</button>
 <button class="go" id="bnew" style="display:none;background:#c0392b;color:#fff">🆕 Yeni Oyun</button>
 <button class="go" id="bhow" style="background:#3b82c4;color:#fff">📖 Nasıl Oynanır</button>
@@ -99,7 +100,7 @@ body.inmenu .hud,body.inmenu #joy,body.inmenu #wheel,body.inmenu .ped,body.inmen
 <div style="text-align:right;margin-top:12px"><button class="go" id="setx">Tamam</button></div></div></div>
 <div class="scr" id="shop"><div class="box"><h2>🏢 Şirket</h2><div id="shoplist"></div><div style="text-align:right;margin-top:12px"><button class="go" id="shopx">Kapat</button></div></div></div>
 <div class="scr" id="pay"><div class="box" style="text-align:center"><h2 id="paytitle">Ev tamam!</h2><div id="paytxt" style="font-size:16px;line-height:1.6"></div><div style="margin-top:14px"><button class="go" id="payx">Devam</button></div></div></div>
-<script>window.MP_DB=window.MP_DB||{test:"",kok:""};</script>
+<script>window.MP_PATH="sehir_odalar";window.GMODE=(function(){try{return localStorage.getItem("gmode_sehir")==="mp"?"mp":"sp"}catch(e){return"sp"}})();window.MP_DB=window.MP_DB||{test:"",kok:""};</script>
 <script>/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -439,8 +440,8 @@ const JOBS=[
  {n:'Geniş Villa',w:11,d:10,floors:2,pay:5200},{n:'Üç Katlı Konut',w:12,d:11,floors:3,pay:7400},
  {n:'Mini Market',w:13,d:9,floors:1,pay:8600},{n:'Apartman',w:14,d:12,floors:4,pay:12500}];
 let SAVE={money:0,done:0,up:{dig:0,kova:0,truck:0,mix:0,spd:0},day:1,time:8*60,own:{doz:0,ld:0,fk:0,gr:0},staff:0,tasks:0,stat:{inc:0,exp:0}};
-try{const s=JSON.parse(localStorage.getItem('sehirkurma1')||'null');if(s)SAVE=Object.assign(SAVE,s);SAVE.own=Object.assign({doz:0,ld:0,fk:0,gr:0},SAVE.own);SAVE.stat=Object.assign({inc:0,exp:0},SAVE.stat)}catch(e){}
-const save=()=>{try{localStorage.setItem('sehirkurma1',JSON.stringify(SAVE))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem(GMODE==='mp'?'sehirkurma_mp':'sehirkurma1')||'null');if(s)SAVE=Object.assign(SAVE,s);SAVE.own=Object.assign({doz:0,ld:0,fk:0,gr:0},SAVE.own);SAVE.stat=Object.assign({inc:0,exp:0},SAVE.stat)}catch(e){}
+const save=()=>{try{localStorage.setItem(GMODE==='mp'?'sehirkurma_mp':'sehirkurma1',JSON.stringify(SAVE))}catch(e){}};
 const up=id=>SAVE.up[id]||0;
 let G={job:null,stage:0,t:0,busy:0,pourOn:false,cranePhase:null};
 /* ---------- house ---------- */
@@ -1033,7 +1034,7 @@ $('pshop').onclick=()=>{auInit();openShop()};$('shopx').onclick=()=>{$('shop').s
 $('bset').onclick=()=>{syncSettingsUI();$('settings').style.display='flex'};$('bhow').onclick=()=>$('how').style.display='flex';
 $('how').onclick=()=>$('how').style.display='none';
 $('phome').onclick=()=>{save();location.reload()};
-$('bnew').onclick=()=>{if(confirm('Kayıtlı ilerleme silinip yeni oyun başlasın mı?')){try{localStorage.removeItem('sehirkurma1')}catch(e){}location.reload()}};
+$('bnew').onclick=()=>{if(confirm('Kayıtlı ilerleme silinip yeni oyun başlasın mı?')){try{localStorage.removeItem(GMODE==='mp'?'sehirkurma_mp':'sehirkurma1')}catch(e){}location.reload()}};
 
 $('pset').onclick=()=>{syncSettingsUI();$('settings').style.display='flex'};$('setx').onclick=()=>{$('settings').style.display='none';saveSet()};
 function segSet(id,val){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('sel',b.dataset.v==String(val)))}
@@ -1043,7 +1044,7 @@ document.querySelectorAll('#svoice button').forEach(b=>b.onclick=()=>{SET.voice=
 document.querySelectorAll('#sctrl button').forEach(b=>b.onclick=()=>{SET.ctrl=b.dataset.v;segSet('sctrl',SET.ctrl);applyCtrl();saveSet()});
 document.querySelectorAll('#swx button').forEach(b=>b.onclick=()=>{SET.wx=+b.dataset.v;segSet('swx',SET.wx);saveSet()});
 document.querySelectorAll('#sq button').forEach(b=>b.onclick=()=>{SET.q=+b.dataset.v;segSet('sq',SET.q);applyQ(SET.q);saveSet()});
-$('sreset').onclick=()=>{if(confirm('Tüm ilerleme silinsin mi?')){try{localStorage.removeItem('sehirkurma1')}catch(e){}location.reload()}};
+$('sreset').onclick=()=>{if(confirm('Tüm ilerleme silinsin mi?')){try{localStorage.removeItem(GMODE==='mp'?'sehirkurma_mp':'sehirkurma1')}catch(e){}location.reload()}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gameOn&&!PAUSED)setPause(true)});
 history.pushState({g:1},'');addEventListener('popstate',()=>{history.pushState({g:1},'');if(gameOn)togglePause()});
 $('payx').onclick=()=>{$('pay').style.display='none';const J=G.job;addCol(J.plot.cx,J.plot.cz,J.job.w/2+.4,J.job.d/2+.4);
@@ -1082,6 +1083,7 @@ function assignWorkers(){const J=G.job;W.npcs.filter(n=>n.kind==='worker').forEa
 })().catch(e=>{$('loadtxt').textContent='Hata: '+e.message;console.error(e)});
 window.sehirGeri=function(){if(!gameOn)return false;const op=['shop','settings'].filter(i=>$(i).style.display==='flex');if(op.length){op.forEach(i=>$(i).style.display='none');closeShopPause();return true}if(!PAUSED){setPause(true);return true}return false};
 
+const MP_PATH=window.MP_PATH;
 /* ---------- ÇOK OYUNCULU (Firebase Realtime Database, REST + SSE; SDK gerekmez) ----------
    Test klasöründe çalışan sürüm TEST veritabanını, kök sürüm KÖK veritabanını kullanır (ayrı DB kuralı). */
 const MP={cfg:null,on:false,room:'',uid:'',name:'',remote:{},chat:[],es:null,ec:null,loop:null,ad:null,err:'',inflight:false,last:'',lastSend:0,glbBusy:{},joinT:0,badge:null,ui:null};
@@ -1120,7 +1122,7 @@ function mpPlayers(){return Object.keys(MP.remote).length+(MP.on?1:0)}
 function mpStatus(t){MP.err=t;if(MP.ui)MP.ui.stat.textContent=t;mpBadge()}
 function mpBadge(){if(!MP.badge)return;MP.badge.style.display=MP.on?'block':'none';MP.badge.textContent='👥 '+mpPlayers()+' · '+MP.room}
 function mpOpenStream(){
-  const base=mpBase()+'/odalar/'+MP.room;
+  const base=mpBase()+'/'+MP_PATH+'/'+MP.room;
   const trees={o:{},m:{}};
   const mk=(url,tree,onChange)=>{const es=new EventSource(url);
     const h=(patch)=>e=>{try{const j=JSON.parse(e.data);if(!j)return;mpApply(tree,j.path||'/',j.data,patch);onChange()}catch(_){}};
@@ -1141,15 +1143,15 @@ function mpSend(force){
   if(!MP.on||MP.inflight)return;const L=MP.ad.local();const now=Date.now();
   const st={n:MP.name,x:Math.round(L.x*10)/10,z:Math.round(L.z*10)/10,ry:Math.round(L.ry*100)/100,s:Math.round(L.s*10)/10,i:L.icon||'',t:now};
   const key=st.x+','+st.z+','+st.ry+','+st.i;if(!force&&key===MP.last&&now-MP.lastSend<2500)return;MP.last=key;MP.lastSend=now;
-  MP.inflight=true;fetch(mpBase()+'/odalar/'+MP.room+'/o/'+MP.uid+'.json',{method:'PUT',body:JSON.stringify(st),keepalive:true}).then(r=>{if(!r.ok)mpStatus('Yazma reddedildi (kurallar?)')}).catch(()=>mpStatus('İnternet yok')).finally(()=>{MP.inflight=false});
+  MP.inflight=true;fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/o/'+MP.uid+'.json',{method:'PUT',body:JSON.stringify(st),keepalive:true}).then(r=>{if(!r.ok)mpStatus('Yazma reddedildi (kurallar?)')}).catch(()=>mpStatus('İnternet yok')).finally(()=>{MP.inflight=false});
 }
 function mpChat(text){
   text=mpClean(text,80);if(!MP.on||!text)return;
   const body={u:MP.uid,n:MP.name,x:text,ts:Date.now()};
-  fetch(mpBase()+'/odalar/'+MP.room+'/m.json',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json()).then(j=>{if(j&&j.name)setTimeout(()=>{fetch(mpBase()+'/odalar/'+MP.room+'/m/'+j.name+'.json',{method:'DELETE'}).catch(()=>{})},600000)}).catch(()=>{});
+  fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/m.json',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json()).then(j=>{if(j&&j.name)setTimeout(()=>{fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/m/'+j.name+'.json',{method:'DELETE'}).catch(()=>{})},600000)}).catch(()=>{});
   MP.seen[body.ts+body.u]=1;MP.chat.push(body);mpUIChat();
 }
-function mpJoin(room,name){
+function mpJoin(room,name){if(window.GMODE!=='mp'){mpStatus('Önce ana menüden Çok Oyunculu modu seç');return false}
   const db=mpBase();if(!db){mpStatus('Çok oyunculu için Firebase veritabanı adresi ayarlanmadı.');return false}
   room=mpClean(room,12).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!room){mpStatus('Oda kodu yaz (harf/rakam)');return false}
   if(MP.on)mpLeave();
@@ -1157,7 +1159,7 @@ function mpJoin(room,name){
   MP.joinT=Date.now();MP.on=true;mpStatus('Bağlanıyor...');mpOpenStream();mpSend(true);MP.loop=setInterval(()=>mpSend(false),250);return true}
 function mpLeave(){
   if(!MP.on)return;MP.on=false;clearInterval(MP.loop);if(MP.es)MP.es.close();if(MP.ec)MP.ec.close();MP.es=MP.ec=null;
-  try{fetch(mpBase()+'/odalar/'+MP.room+'/o/'+MP.uid+'.json',{method:'DELETE',keepalive:true})}catch(e){}
+  try{fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/o/'+MP.uid+'.json',{method:'DELETE',keepalive:true})}catch(e){}
   Object.keys(MP.remote).forEach(u=>{MP.ad.scene.remove(MP.remote[u].obj)});MP.remote={};MP.chat=[];mpBadge();mpUIList();mpUIChat();mpStatus('Bağlı değil')}
 function mpUpdate(dt){
   if(!MP.on)return;const now=performance.now();
@@ -1186,8 +1188,10 @@ function mpUIList(){if(!MP.ui)return;const names=[MP.on?MP.name+' (sen)':null,..
 function mpUIChat(){if(!MP.ui)return;MP.ui.chat.innerHTML='';MP.chat.forEach(m=>{const d=document.createElement('div');const b=document.createElement('b');b.textContent=mpClean(m.n,16)+': ';d.appendChild(b);d.appendChild(document.createTextNode(mpClean(m.x,80)));MP.ui.chat.appendChild(d)});MP.ui.chat.scrollTop=1e6}
 function MPinit(ad){
   MP.ad=ad;try{MP.uid=localStorage.getItem('mp_uid')||''}catch(e){}if(!MP.uid){MP.uid=Math.random().toString(36).slice(2,12);try{localStorage.setItem('mp_uid',MP.uid)}catch(e){}}
-  mpBuildUI();addEventListener('pagehide',()=>{if(MP.on)mpLeave()});
+  mpBuildUI();if(window.GMODE!=='mp'){const b=document.getElementById('pmp');if(b)b.style.display='none'}else{const g=document.getElementById('bgo');if(g)g.addEventListener('click',()=>setTimeout(mpOpen,700))}
+  addEventListener('pagehide',()=>{if(MP.on)mpLeave()});
 }
 
 </script>
+<script>(function(){var m=window.GMODE,a=document.getElementById("msp"),b=document.getElementById("mmp");function st(x,on){x.style.opacity=on?1:.55;x.style.outline=on?"3px solid #ffd54a":"none"}st(a,m==="sp");st(b,m==="mp");function sw(v){try{localStorage.setItem("gmode_sehir",v)}catch(e){}location.reload()}a.onclick=function(){if(m!=="sp")sw("sp")};b.onclick=function(){if(m!=="mp")sw("mp")}})();</script>
 </body></html>
