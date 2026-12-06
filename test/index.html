@@ -1077,7 +1077,7 @@ function assignWorkers(){const J=G.job;W.npcs.filter(n=>n.kind==='worker').forEa
     toast('Ekskavatörle çukuru kaz!',3000);say('Şehir Kurma\'ya hoş geldin usta!',1);if('speechSynthesis'in window)speechSynthesis.getVoices();};
   // camera init
   IN.camYaw=Math.PI/2;
-  MPinit({scene,glb,fitObj,getH,toast,THREE,local:()=>{const V=activeV;return V?{x:V.x,z:V.z,ry:V.yaw,s:Math.abs(V.sp||0),icon:V.icon||'🚜'}:{x:0,z:0,ry:0,s:0,icon:'🚜'}}});$('pmp').onclick=()=>{mpOpen()};
+  MPinit({rate:3,getTime:()=>SAVE.time,setTime:v=>{SAVE.time=v;hudDirty=true},scene,glb,fitObj,getH,toast,THREE,local:()=>{const V=activeV;return V?{x:V.x,z:V.z,ry:V.yaw,s:Math.abs(V.sp||0),icon:V.icon||'🚜'}:{x:0,z:0,ry:0,s:0,icon:'🚜'}}});$('pmp').onclick=()=>{mpOpen()};
   window.__sk={MP,G,W,SAVE,doAction,stageTo,setActive,get active(){return activeV},IN,startGame:()=>{$('bgo').click()},terrain,JOBS,endJob,up,TASKS,startTask,openShop,WTH,TRAF,MACH,dayEnd,hoodLevel,taskStep};
   requestAnimationFrame(frame);
 })().catch(e=>{$('loadtxt').textContent='Hata: '+e.message;console.error(e)});
@@ -1156,9 +1156,22 @@ function mpJoin(room,name){if(window.GMODE!=='mp'){mpStatus('Önce ana menüden 
   room=mpClean(room,12).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!room){mpStatus('Oda kodu yaz (harf/rakam)');return false}
   if(MP.on)mpLeave();
   MP.room=room;MP.name=mpClean(name,16)||'Oyuncu';try{localStorage.setItem('mp_name',MP.name);localStorage.setItem('mp_room',room)}catch(e){}
-  MP.joinT=Date.now();MP.on=true;mpStatus('Bağlanıyor...');mpOpenStream();mpSend(true);MP.loop=setInterval(()=>mpSend(false),250);return true}
+  MP.joinT=Date.now();MP.on=true;MP.clock=null;mpClockInit();clearInterval(MP.clk);MP.clk=setInterval(mpClockSync,8000);mpStatus('Bağlanıyor...');mpOpenStream();mpSend(true);MP.loop=setInterval(()=>mpSend(false),250);return true}
+function mpClockSync(){
+  const c=MP.clock;if(!MP.on||!c)return;const R=MP.ad.rate;
+  const target=((c.time+(Date.now()-c.at)/1000*R)%1440+1440)%1440,cur=MP.ad.getTime();
+  let d=target-cur;while(d>720)d-=1440;while(d<-720)d+=1440;
+  if(Math.abs(d)<2||cur+d>=1440||cur+d<0)return;MP.ad.setTime(cur+d);
+}
+function mpClockInit(){
+  const u=mpBase()+'/'+MP_PATH+'/'+MP.room+'/clock.json';
+  fetch(u).then(r=>r.json()).then(j=>{
+    if(j&&typeof j.time==='number'&&typeof j.at==='number'){MP.clock=j}
+    else{MP.clock={time:MP.ad.getTime(),at:Date.now()};fetch(u,{method:'PUT',body:JSON.stringify(MP.clock)}).catch(()=>{})}
+    mpClockSync()}).catch(()=>{});
+}
 function mpLeave(){
-  if(!MP.on)return;MP.on=false;clearInterval(MP.loop);if(MP.es)MP.es.close();if(MP.ec)MP.ec.close();MP.es=MP.ec=null;
+  if(!MP.on)return;MP.on=false;clearInterval(MP.loop);clearInterval(MP.clk);if(MP.es)MP.es.close();if(MP.ec)MP.ec.close();MP.es=MP.ec=null;
   try{fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/o/'+MP.uid+'.json',{method:'DELETE',keepalive:true})}catch(e){}
   Object.keys(MP.remote).forEach(u=>{MP.ad.scene.remove(MP.remote[u].obj)});MP.remote={};MP.chat=[];mpBadge();mpUIList();mpUIChat();mpStatus('Bağlı değil')}
 function mpUpdate(dt){
