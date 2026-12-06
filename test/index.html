@@ -1290,9 +1290,21 @@ function MPinit(ad){
     skey:()=>GMODE==='mp'?'sehirkurma_mp':'sehirkurma1',
     isNum:p=>/^(money|tasks|stat\/)/.test(p),
     hostOnly:p=>p==='day',
-    flat(){const o={};['money','tasks','done','staff','day'].forEach(k=>o[k]=SAVE[k]);['up','own','stat'].forEach(g=>walk(SAVE[g],g+'/',o));return o},
+    flat(){const o={};['money','tasks','done','staff','day'].forEach(k=>o[k]=SAVE[k]);['up','own','stat'].forEach(g=>walk(SAVE[g],g+'/',o));
+      const J=G.job;if(J){const k='job/'+J.idx+'/';J.targets.forEach((t,i)=>{o[k+'f/'+i]=Math.round(Math.min(1,t.f)*100)});o[k+'found']=Math.round(J.found*100);o[k+'wall']=J.wall;o[k+'stage']=G.stage}
+      return o},
     get:p=>gp(SAVE,p),
-    put(p,v){if(p==='done'){if(v>SAVE.done)SAVE.done=v;return}sp(SAVE,p,v)},
+    put(p,v){
+      if(p==='done'){if(v>SAVE.done)SAVE.done=v;return}
+      if(p.startsWith('job/')){const q=p.split('/'),J=G.job;if(!J||+q[1]!==J.idx)return;
+        try{
+          if(q[2]==='f'){const t=J.targets[+q[3]],w=v/100;let n=0;while(t&&t.f<w-.001&&n++<5)applyDig(J,t)}
+          else if(q[2]==='found'){if(v/100>J.found){J.found=Math.min(J.foundNeed,v/100);setSlab(J.house,Math.min(1,J.found/J.foundNeed))}}
+          else if(q[2]==='wall'){if(v>J.wall)J.wall=Math.min(J.wallNeed,v)}
+          else if(q[2]==='stage'){if(v>G.stage&&v<=3){if(v>=1)completeDig(J);if(v>=2){J.found=J.foundNeed;setSlab(J.house,1)}if(v>=3)J.wall=J.wallNeed;for(let s=G.stage+1;s<=v;s++)stageTo(s)}}
+        }catch(e){}
+        return}
+      sp(SAVE,p,v)},
     after(ch){
       hudDirty=true;
       if(ch.includes('done')&&G.job&&SAVE.done>G.job.idx){
