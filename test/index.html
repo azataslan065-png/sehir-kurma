@@ -614,7 +614,7 @@ function updNPC(N,dt){
 const ST=['Kazı','Temel','Duvar','Çatı'];
 let activeV=null,toastT=0;
 function toast(t,ms){const e=$('toast');e.textContent=t;e.style.opacity=1;toastT=ms||2200}
-function addMoney(n){SAVE.money+=n;save();SND.coin()}
+function addMoney(n){SAVE.money+=n;if(window.GMODE==='mp'&&typeof MP!=='undefined'&&MP.name){const K=SAVE.kat=SAVE.kat||{};const e=K[MP.name]=K[MP.name]||{ev:0,kz:0};e.kz+=n}save();SND.coin()}
 function stageObjective(){
   if(G.task)return taskObjective();
   const J=G.job;const ex=W.veh.find(v=>v.type==='exc'),mx=W.veh.find(v=>v.type==='mix'),tk=W.veh.find(v=>v.type==='trk');
@@ -668,7 +668,7 @@ function startRoof(){
   if(!G.cable){G.cable=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:0x222222}));G.cable.frustumCulled=false;scene.add(G.cable)}
 }
 function endJob(){
-  const J=G.job,job=J.job;const pay=job.pay;addMoney(pay);SAVE.done=Math.max(SAVE.done,J.idx+1);save();
+  const J=G.job,job=J.job;const pay=job.pay;addMoney(pay);if(SAVE.done<J.idx+1&&window.GMODE==='mp'&&typeof MP!=='undefined'&&MP.name){const K=SAVE.kat=SAVE.kat||{};const e=K[MP.name]=K[MP.name]||{ev:0,kz:0};e.ev+=1}SAVE.done=Math.max(SAVE.done,J.idx+1);save();
   $('paytitle').textContent=job.n+' tamamlandı!';$('paytxt').innerHTML=`Ödeme: <b style="color:#ffd24a">${fmt(pay)}</b><br>Toplam para: ${fmt(SAVE.money)}<br><small>Mağazadan makinelerini geliştirebilirsin.</small>`;
   $('pay').style.display='flex';SND.ok();say('Ev tamam! Hayırlı olsun.',1);
   J.heap.visible=false;W.crane.visible=false;if(G.cable)G.cable.visible=false;G.cranePhase=null;G.finished=true;
@@ -994,6 +994,7 @@ function openShop(tab){
   if(COTAB==='gorev'){
     if(G.task)row(`<b>Aktif görev: ${G.task.def.n}</b>`,btn('İptal',()=>{G.task=null;hudDirty=true;openShop()}),`${G.task.i}/${G.task.steps.length}`);
     TASKS.forEach(t=>{const v=W.veh.find(v=>v.type===t.veh);row(`<b>${t.n}</b>`,btn(v&&v.owned?'BAŞLA':'Araç yok',()=>{if(startTask(t.id)){$('shop').style.display='none';closeShopPause()}},!(v&&v.owned)||G.task===undefined&&false),`${t.d} · ${fmt(t.pay*payMul())} · ${MACH[t.veh].name}`)});
+    if(SAVE.kat){Object.keys(SAVE.kat).sort((a,b)=>(SAVE.kat[b].kz||0)-(SAVE.kat[a].kz||0)).forEach(n=>{const e=SAVE.kat[n];row('👷 <b>'+n+'</b>',(()=>{const s=document.createElement('b');s.textContent=(e.ev||0)+' ev · '+fmt(e.kz||0);return s})(),'Ortak şirkete katkısı')})}
     row('<b>Ev inşaatı</b>',btn(G.task?'Göreve dön':'Ev işine dön',()=>{G.task=null;hudDirty=true;$('shop').style.display='none';closeShopPause()}),SAVE.done>=JOBS.length?'Tüm evler bitti':'Sıradaki: '+JOBS[Math.min(SAVE.done,JOBS.length-1)].n);
   }
   if(COTAB==='arac'){
@@ -1288,9 +1289,9 @@ function MPinit(ad){
   const walk=(v,pre,out)=>{if(v==null)return;for(const k in v){const x=v[k];if(x!==null&&typeof x==='object')walk(x,pre+k+'/',out);else out[pre+k]=x}};
   window.MPAD={
     skey:()=>GMODE==='mp'?'sehirkurma_mp':'sehirkurma1',
-    isNum:p=>/^(money|tasks|stat\/)/.test(p),
+    isNum:p=>/^(money|tasks|stat\/|kat\/)/.test(p),
     hostOnly:p=>p==='day',
-    flat(){const o={};['money','tasks','done','staff','day'].forEach(k=>o[k]=SAVE[k]);['up','own','stat'].forEach(g=>walk(SAVE[g],g+'/',o));
+    flat(){const o={};['money','tasks','done','staff','day'].forEach(k=>o[k]=SAVE[k]);['up','own','stat','kat'].forEach(g=>walk(SAVE[g],g+'/',o));
       const J=G.job;if(J){const k='job/'+J.idx+'/';J.targets.forEach((t,i)=>{o[k+'f/'+i]=Math.round(Math.min(1,t.f)*100)});o[k+'found']=Math.round(J.found*100);o[k+'wall']=J.wall;o[k+'stage']=G.stage}
       return o},
     get:p=>gp(SAVE,p),
