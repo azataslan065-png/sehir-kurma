@@ -1078,7 +1078,7 @@ function assignWorkers(){const J=G.job;W.npcs.filter(n=>n.kind==='worker').forEa
     toast('Ekskavatörle çukuru kaz!',3000);say('Şehir Kurma\'ya hoş geldin usta!',1);if('speechSynthesis'in window)speechSynthesis.getVoices();};
   // camera init
   IN.camYaw=Math.PI/2;
-  MPinit({...MPAD,rate:3,getTime:()=>SAVE.time,setTime:v=>{SAVE.time=v;hudDirty=true},scene,glb,fitObj,getH,toast,THREE,local:()=>{const V=activeV;return V?{x:V.x,z:V.z,ry:V.yaw,s:Math.abs(V.sp||0),icon:V.icon||'🚜'}:{x:0,z:0,ry:0,s:0,icon:'🚜'}}});$('pmp').onclick=()=>{mpOpen()};
+  MPinit({...MPAD,rate:3,getTime:()=>SAVE.time,setTime:v=>{SAVE.time=v;hudDirty=true},scene,glb,fitObj,getH,toast,THREE,vcol:{'🚜':0xf0b000,'🚛':0xb8b8c0,'🚚':0xd86a20},local:()=>{const V=activeV;return V?{x:V.x,z:V.z,ry:V.yaw,s:Math.abs(V.sp||0),icon:V.icon||'🚜',act:(V.name||'Araç')+' kullanıyor'}:{x:0,z:0,ry:0,s:0,icon:'🚜',act:''}}});$('pmp').onclick=()=>{mpOpen()};
   window.__sk={MP,G,W,SAVE,doAction,stageTo,setActive,get active(){return activeV},IN,startGame:()=>{$('bgo').click()},terrain,JOBS,endJob,up,TASKS,startTask,openShop,WTH,TRAF,MACH,dayEnd,hoodLevel,taskStep};
   requestAnimationFrame(frame);
 })().catch(e=>{$('loadtxt').textContent='Hata: '+e.message;console.error(e)});
@@ -1108,11 +1108,21 @@ async function mpSpawn(uid,d){
 }
 function mpAnim(R,name){const cl=R.clips[name];if(!cl||R.cur===name)return;const a=R.mixer.clipAction(cl);a.reset().fadeIn(.2).play();if(R.act)R.act.fadeOut(.2);R.act=a;R.cur=name}
 function mpCar(R){
-  if(!R.car){let h=0;for(const c of R.uid)h=(h*31+c.charCodeAt(0))%360;const m=new THREE.MeshStandardMaterial({color:new THREE.Color('hsl('+h+',65%,50%)')});
-    const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.3,1.8),m);b.position.y=1.1;const c=new THREE.Mesh(new THREE.BoxGeometry(1.4,1,1.6),m);c.position.set(.8,2.2,0);
-    const w=new THREE.MeshStandardMaterial({color:0x222222});[[-1.1,.9],[1.1,.9],[-1.1,-.9],[1.1,-.9]].forEach(q=>{const t=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.4,12),w);t.rotation.x=Math.PI/2;t.position.set(q[0],.55,q[1]);g.add(t)});
-    g.add(b,c);g.traverse(o=>{if(o.isMesh)o.castShadow=true});R.obj.add(g);R.car=g;R.body=R.obj.children.find(o=>o!==g&&o!==R.tag)}
-  R.car.visible=!!R.icon;R.obj.children.forEach(o=>{if(o!==R.car&&o!==R.tag)o.visible=!R.icon});R.car.rotation.y=-Math.PI/2*0;
+  if(R.car&&R.carIcon!==R.icon){R.obj.remove(R.car);R.car=null}
+  if(!R.car&&R.icon){let h=0;for(const c of R.uid)h=(h*31+c.charCodeAt(0))%360;const col=(MP.ad.vcol&&MP.ad.vcol[R.icon])||new THREE.Color('hsl('+h+',65%,50%)').getHex();
+    const m=new THREE.MeshStandardMaterial({color:col}),dk=new THREE.MeshStandardMaterial({color:0x222222}),g=new THREE.Group();
+    const big=R.icon==='🚜';const b=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.1,1.8),m);b.position.y=1.1;const c=new THREE.Mesh(new THREE.BoxGeometry(1.4,1.1,1.6),m);c.position.set(big?-.2:.8,2.1,0);g.add(b,c);
+    if(R.icon==='🚚'||R.icon==='🚛'){const bed=new THREE.Mesh(new THREE.BoxGeometry(1.9,.5,1.8),new THREE.MeshStandardMaterial({color:0x6a6a72}));bed.position.set(-1.4,1.8,0);g.add(bed)}
+    [[-1.1,.95,big?.75:.55],[1.1,.95,big?.45:.55],[-1.1,-.95,big?.75:.55],[1.1,-.95,big?.45:.55]].forEach(q=>{const t=new THREE.Mesh(new THREE.CylinderGeometry(q[2],q[2],.4,12),dk);t.rotation.x=Math.PI/2;t.position.set(q[0],q[2],q[1]);g.add(t)});
+    g.traverse(o=>{if(o.isMesh)o.castShadow=true});R.obj.add(g);R.car=g;R.carIcon=R.icon}
+  if(R.car)R.car.visible=!!R.icon;R.obj.children.forEach(o=>{if(o!==R.car&&o!==R.tag)o.visible=!R.icon});
+}
+function mpBeacon(x,z,name){
+  const g=new THREE.Group();const mat=new THREE.MeshBasicMaterial({color:0xffe14a,transparent:true,opacity:.5,depthWrite:false});
+  const pill=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,70,10),mat);pill.position.y=35;
+  const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.8,24),new THREE.MeshBasicMaterial({color:0xffe14a,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.15;
+  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:mpTagTex(name,'📍 Buraya gel'),transparent:true,depthTest:false}));tag.scale.set(3,3*84/320,1);tag.position.y=7;tag.renderOrder=11;
+  g.add(pill,ring,tag);g.position.set(x,MP.ad.getH(x,z),z);MP.ad.scene.add(g);MP.beacons.push({g,t:45,ring});
 }
 function mpApply(tree,path,data,patch){
   const seg=path.split('/').filter(Boolean);if(!seg.length){if(patch&&data&&typeof data==='object'){Object.keys(data).forEach(k=>{if(data[k]===null)delete tree[k];else tree[k]=data[k]})}else{Object.keys(tree).forEach(k=>delete tree[k]);if(data&&typeof data==='object')Object.assign(tree,data)}return}
@@ -1121,7 +1131,7 @@ function mpApply(tree,path,data,patch){
 }
 function mpPlayers(){return Object.keys(MP.remote).length+(MP.on?1:0)}
 function mpStatus(t){MP.err=t;if(MP.ui)MP.ui.stat.textContent=t;mpBadge()}
-function mpBadge(){if(!MP.badge)return;MP.badge.style.display=MP.on?'block':'none';MP.badge.textContent='👥 '+mpPlayers()+' · '+MP.room}
+function mpBadge(){if(MP.pinBtn)MP.pinBtn.style.display=MP.on?'block':'none';if(!MP.badge)return;MP.badge.style.display=MP.on?'block':'none';MP.badge.textContent='👥 '+mpPlayers()+' · '+MP.room}
 function mpOpenStream(){
   const base=mpBase()+'/'+MP_PATH+'/'+MP.room;
   const trees={o:{},m:{}};
@@ -1129,28 +1139,28 @@ function mpOpenStream(){
     const h=(patch)=>e=>{try{const j=JSON.parse(e.data);if(!j)return;mpApply(tree,j.path||'/',j.data,patch);onChange()}catch(_){}};
     es.addEventListener('put',h(false));es.addEventListener('patch',h(true));es.onerror=()=>{if(MP.on)mpStatus('Bağlantı yeniden kuruluyor...')};es.onopen=()=>{if(MP.on)mpStatus('Bağlandı')};return es};
   MP.es=mk(base+'/o.json',trees.o,()=>{
-    const now=performance.now();MP.peers=Object.keys(trees.o).filter(u=>u!==MP.uid&&trees.o[u]&&Date.now()-trees.o[u].t<20000);Object.keys(trees.o).forEach(uid=>{if(uid===MP.uid)return;const d=trees.o[uid];if(!d||typeof d!=='object'||typeof d.x!=='number'||Date.now()-d.t>20000)return;
+    const now=performance.now();MP.info={};Object.keys(trees.o).forEach(u=>{const q=trees.o[u];if(q&&typeof q==='object'&&Date.now()-q.t<20000)MP.info[u]={n:mpClean(q.n,16),a:mpClean(q.a,24)}});MP.peers=Object.keys(trees.o).filter(u=>u!==MP.uid&&trees.o[u]&&Date.now()-trees.o[u].t<20000);Object.keys(trees.o).forEach(uid=>{if(uid===MP.uid)return;const d=trees.o[uid];if(!d||typeof d!=='object'||typeof d.x!=='number'||Date.now()-d.t>20000)return;
       let R=MP.remote[uid];if(!R){mpSpawn(uid,d);return}
       const sig=d.x+','+d.z+','+d.t;if(R.sig!==sig){R.sig=sig;R.rx=now}R.tx=d.x;R.tz=d.z;R.try=d.ry||0;R.s=d.s||0;const nn=mpClean(d.n,16)||'Oyuncu';if(nn!==R.n||(d.i||'')!==R.icon){R.n=nn;R.icon=d.i||'';mpSetTag(R)}});
     Object.keys(MP.remote).forEach(uid=>{const q=trees.o[uid];if(!q||Date.now()-q.t>20000){MP.ad.scene.remove(MP.remote[uid].obj);delete MP.remote[uid];mpBadge()}});mpBadge();mpUIList()});
   MP.ec=mk(base+'/m.json?orderBy=%22%24key%22&limitToLast=20',trees.m,()=>{
     const arr=Object.keys(trees.m).sort().map(k=>trees.m[k]).filter(m=>m&&typeof m.x==='string');
     const fresh=arr.filter(m=>m.ts>MP.joinT-1000&&!MP.seen[m.ts+m.u]);
-    fresh.forEach(m=>{MP.seen[m.ts+m.u]=1;if(m.u!==MP.uid){MP.ad.toast('💬 '+mpClean(m.n,16)+': '+mpClean(m.x,80),3500);const R=MP.remote[m.u];if(R){R.say=mpClean(m.x,80);R.sayT=5;mpSetTag(R)}}});
+    fresh.forEach(m=>{MP.seen[m.ts+m.u]=1;if(m.u!==MP.uid&&typeof m.px==='number'&&typeof m.pz==='number'){mpBeacon(m.px,m.pz,mpClean(m.n,16));MP.ad.toast('📍 '+mpClean(m.n,16)+' seni çağırıyor!',3500)}else if(m.u!==MP.uid){MP.ad.toast('💬 '+mpClean(m.n,16)+': '+mpClean(m.x,80),3500);const R=MP.remote[m.u];if(R){R.say=mpClean(m.x,80);R.sayT=5;mpSetTag(R)}}});
     MP.chat=arr;mpUIChat()});
 }
-MP.seen={};MP.peers=[];
+MP.seen={};MP.peers=[];MP.info={};MP.beacons=[];
 function mpSend(force){
   if(!MP.on||MP.inflight)return;const L=MP.ad.local();const now=Date.now();
-  const st={n:MP.name,x:Math.round(L.x*10)/10,z:Math.round(L.z*10)/10,ry:Math.round(L.ry*100)/100,s:Math.round(L.s*10)/10,i:L.icon||'',t:now};
+  const st={a:(L.act||'').slice(0,24),n:MP.name,x:Math.round(L.x*10)/10,z:Math.round(L.z*10)/10,ry:Math.round(L.ry*100)/100,s:Math.round(L.s*10)/10,i:L.icon||'',t:now};
   const key=st.x+','+st.z+','+st.ry+','+st.i;if(!force&&key===MP.last&&now-MP.lastSend<2500)return;MP.last=key;MP.lastSend=now;
   MP.inflight=true;fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/o/'+MP.uid+'.json',{method:'PUT',body:JSON.stringify(st),keepalive:true}).then(r=>{if(!r.ok)mpStatus('Yazma reddedildi (kurallar?)')}).catch(()=>mpStatus('İnternet yok')).finally(()=>{MP.inflight=false});
 }
-function mpChat(text){
+function mpChat(text,extra){
   text=mpClean(text,80);if(!MP.on||!text)return;
-  const body={u:MP.uid,n:MP.name,x:text,ts:Date.now()};
+  const body=Object.assign({u:MP.uid,n:MP.name,x:text,ts:Date.now()},extra||{});
   fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/m.json',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json()).then(j=>{if(j&&j.name)setTimeout(()=>{fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/m/'+j.name+'.json',{method:'DELETE'}).catch(()=>{})},600000)}).catch(()=>{});
-  MP.seen[body.ts+body.u]=1;MP.chat.push(body);mpUIChat();
+  MP.seen[body.ts+body.u]=1;MP.chat.push(body);mpUIChat();if(typeof body.px==='number')mpBeacon(body.px,body.pz,MP.name);
 }
 function mpJoin(room,name){if(window.GMODE!=='mp'){mpStatus('Önce ana menüden Çok Oyunculu modu seç');return false}if(MP.on&&MP.room===room)return true;
   const db=mpBase();if(!db){mpStatus('Çok oyunculu için Firebase veritabanı adresi ayarlanmadı.');return false}
@@ -1176,6 +1186,7 @@ function mpLeave(){
   try{fetch(mpBase()+'/'+MP_PATH+'/'+MP.room+'/o/'+MP.uid+'.json',{method:'DELETE',keepalive:true})}catch(e){}
   Object.keys(MP.remote).forEach(u=>{MP.ad.scene.remove(MP.remote[u].obj)});MP.remote={};MP.chat=[];mpBadge();mpUIList();mpUIChat();mpStatus('Bağlı değil')}
 function mpUpdate(dt){
+  for(let i=MP.beacons.length-1;i>=0;i--){const B=MP.beacons[i];B.t-=dt;B.ring.scale.setScalar(1+.25*Math.sin(B.t*5));if(B.t<=0){MP.ad.scene.remove(B.g);MP.beacons.splice(i,1)}}
   if(!MP.on)return;const now=performance.now();
   Object.keys(MP.remote).forEach(uid=>{const R=MP.remote[uid];
     if(now-R.rx>15000){MP.ad.scene.remove(R.obj);delete MP.remote[uid];mpBadge();mpUIList();return}
@@ -1264,17 +1275,19 @@ function mpBuildStart(){
 /* ---- arayüz ---- */
 function mpBuildUI(){
   const st=document.createElement('style');st.textContent='#mpbadge{position:fixed;left:max(10px,env(safe-area-inset-left));top:72px;z-index:7;background:rgba(15,25,35,.75);color:#fff;border:1px solid #fff4;border-radius:12px;padding:4px 10px;font:700 12px system-ui,sans-serif;display:none}body.inmenu #mpbadge,body.free #mpbadge{display:none!important}#mp .row2{display:flex;gap:6px;margin:6px 0;align-items:center}#mp input[type=text]{flex:1;min-width:0;background:#0d1620;color:#fff;border:1px solid #fff4;border-radius:10px;padding:8px 10px;font-size:15px;user-select:text;-webkit-user-select:text;touch-action:auto}#mpchat{background:#0d1620;border-radius:10px;padding:8px;height:110px;overflow-y:auto;font-size:13px;line-height:1.4;touch-action:pan-y}#mpchat div{margin-bottom:3px}';document.head.appendChild(st);
+  const pb=document.createElement('button');pb.id='mppin';pb.textContent='📍';pb.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left));top:104px;z-index:7;background:rgba(15,25,35,.75);color:#fff;border:1px solid #fff4;border-radius:12px;padding:4px 10px;font:700 15px system-ui;display:none';pb.onclick=()=>{const L=MP.ad.local();const n=Date.now();if(n-(MP.pinT||0)<4000)return;MP.pinT=n;mpChat('📍 Buraya gel!',{px:Math.round(L.x),pz:Math.round(L.z)})};document.body.appendChild(pb);MP.pinBtn=pb;
   const b=document.createElement('div');b.id='mpbadge';b.onclick=()=>mpOpen();document.body.appendChild(b);MP.badge=b;
-  const d=document.createElement('div');d.className='scr';d.id='mp';d.innerHTML='<div class="box"><h2>👥 Çok Oyunculu</h2><div id="mpstat" style="font-size:13px;opacity:.85;margin-bottom:4px"></div><div class="row2"><input type="text" id="mpname" maxlength="16" placeholder="Adın"><input type="text" id="mproom" maxlength="12" placeholder="Oda kodu" style="max-width:130px;text-transform:uppercase"></div><div class="row2"><button class="go" id="mpjoin">Bağlan</button><button class="go" id="mpleave" style="background:#c0392b;color:#fff">Ayrıl</button></div><div id="mplist" style="font-size:13px;margin:6px 0"></div><div id="mpchat"></div><div class="row2"><input type="text" id="mptxt" maxlength="80" placeholder="Mesaj yaz..."><button class="go" id="mpsend">Gönder</button></div><div class="row2" id="mpemo"></div><div style="text-align:right;margin-top:10px"><button class="go" id="mpx">Kapat</button></div></div>';document.body.appendChild(d);
+  const d=document.createElement('div');d.className='scr';d.id='mp';d.innerHTML='<div class="box"><h2>👥 Çok Oyunculu</h2><div id="mpstat" style="font-size:13px;opacity:.85;margin-bottom:4px"></div><div class="row2"><input type="text" id="mpname" maxlength="16" placeholder="Adın"><input type="text" id="mproom" maxlength="12" placeholder="Oda kodu" style="max-width:130px;text-transform:uppercase"></div><div class="row2"><button class="go" id="mpjoin">Bağlan</button><button class="go" id="mpleave" style="background:#c0392b;color:#fff">Ayrıl</button></div><div id="mplist" style="font-size:13px;margin:6px 0"></div><div id="mpchat"></div><div class="row2"><input type="text" id="mptxt" maxlength="80" placeholder="Mesaj yaz..."><button class="go" id="mpsend">Gönder</button></div><div class="row2" id="mpquick" style="flex-wrap:wrap"></div><div class="row2" id="mpemo"></div><div style="text-align:right;margin-top:10px"><button class="go" id="mpx">Kapat</button></div></div>';document.body.appendChild(d);
   MP.ui={root:d,stat:d.querySelector('#mpstat'),name:d.querySelector('#mpname'),room:d.querySelector('#mproom'),list:d.querySelector('#mplist'),chat:d.querySelector('#mpchat'),txt:d.querySelector('#mptxt')};
   MP.ui.name.value=localStorage.getItem('mp_name')||('Oyuncu'+(100+Math.floor(Math.random()*900)));MP.ui.room.value=localStorage.getItem('mp_room')||'';
   d.querySelector('#mpjoin').onclick=()=>{mpJoin(MP.ui.room.value,MP.ui.name.value)};if(window.GMODE==='mp'){MP.ui.name.parentNode.style.display='none';d.querySelector('#mpjoin').parentNode.style.display='none'}d.querySelector('#mpleave').onclick=mpLeave;d.querySelector('#mpx').onclick=()=>{d.style.display='none'};
   const send=()=>{mpChat(MP.ui.txt.value);MP.ui.txt.value=''};d.querySelector('#mpsend').onclick=send;MP.ui.txt.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')send()};MP.ui.name.onkeydown=MP.ui.room.onkeydown=e=>e.stopPropagation();
+  ['Yardıma gel!','Teşekkürler','Hazırım','Pazara gidiyorum','Su lazım','Mazot bitiyor','Bekle, geliyorum'].forEach(t=>{const x=document.createElement('button');x.className='go';x.style.cssText='font-size:12px;padding:6px 8px';x.textContent=t;x.onclick=()=>mpChat(t);d.querySelector('#mpquick').appendChild(x)});
   ['👋','😀','👍','🎉','🚜','❤️'].forEach(e=>{const x=document.createElement('button');x.className='go';x.textContent=e;x.onclick=()=>mpChat(e);d.querySelector('#mpemo').appendChild(x)});
   mpStatus(mpBase()?'Bağlı değil':'Çok oyunculu için Firebase veritabanı adresi ayarlanmadı.');
 }
 function mpOpen(){if(!MP.ui)return;mpUIList();mpUIChat();MP.ui.root.style.display='flex'}
-function mpUIList(){if(!MP.ui)return;const names=[MP.on?MP.name+' (sen)':null,...Object.values(MP.remote).map(r=>r.n)].filter(Boolean);MP.ui.list.textContent=MP.on?('Odada ('+names.length+'): '+names.join(', ')):''}
+function mpUIList(){if(!MP.ui)return;MP.ui.list.innerHTML='';if(!MP.on)return;const L=MP.ad.local();const rows=[[MP.name+' (sen)',L.act||'']].concat(Object.keys(MP.info||{}).filter(u=>u!==MP.uid).map(u=>[MP.info[u].n,MP.info[u].a]));const h=document.createElement('div');h.textContent='Odada ('+rows.length+')';h.style.opacity='.8';MP.ui.list.appendChild(h);rows.forEach(r=>{const d=document.createElement('div');const b=document.createElement('b');b.textContent='👤 '+r[0];d.appendChild(b);if(r[1])d.appendChild(document.createTextNode(' — '+r[1]));MP.ui.list.appendChild(d)})}
 function mpUIChat(){if(!MP.ui)return;MP.ui.chat.innerHTML='';MP.chat.forEach(m=>{const d=document.createElement('div');const b=document.createElement('b');b.textContent=mpClean(m.n,16)+': ';d.appendChild(b);d.appendChild(document.createTextNode(mpClean(m.x,80)));MP.ui.chat.appendChild(d)});MP.ui.chat.scrollTop=1e6}
 function MPinit(ad){
   MP.ad=ad;try{MP.uid=localStorage.getItem('mp_uid')||''}catch(e){}if(!MP.uid){MP.uid=Math.random().toString(36).slice(2,12);try{localStorage.setItem('mp_uid',MP.uid)}catch(e){}}
