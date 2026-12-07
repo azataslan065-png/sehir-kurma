@@ -502,8 +502,8 @@ function digProgress(J){let s=0;J.targets.forEach(t=>s+=Math.min(1,t.f));return 
 function applyDig(J,t){
   const r=2.6;const [gx,gz]=gridOf(t.x,t.z);const R=Math.ceil(r/TS);
   for(let z=gz-R;z<=gz+R;z++)for(let x=gx-R;x<=gx+R;x++){if(x<0||z<0||x>TN||z>TN)continue;const px=WX+x*TS,pz=WZ+z*TS;const dd=Math.hypot(px-t.x,pz-t.z);if(dd>r)continue;const i=tIdx(x,z);if(terrain.shape[i]<=0)continue;
-    terrain.F[i]=Math.min(1,terrain.F[i]+J.passStep*Math.cos(dd/r*Math.PI/2)*1.2)}
-  t.f=Math.min(1,t.f+J.passStep);
+    terrain.F[i]=Math.min(1,terrain.F[i]+(J.passStep*wxDig())*Math.cos(dd/r*Math.PI/2)*1.2)}
+  t.f=Math.min(1,t.f+(J.passStep*wxDig()));
   refreshTerrain(gx-R-1,gz-R-1,gx+R+1,gz+R+1,true);
   if(t.f>=.999){}
 }
@@ -839,6 +839,65 @@ function buildFarWorld(){
   [[-0,-3],[1,3]].forEach(()=>{});
 }
 
+/* ---------- Şehir: hava/kış etkisi, ihale, ortak iş (2 kişilik bölüşüm) ---------- */
+const SEASONS=['İlkbahar','Yaz','Sonbahar','Kış'];
+const seasonNo=()=>Math.floor((SAVE.day-1)/6)%4;
+const isWinter=()=>seasonNo()===3;
+const wxDig=()=>(1-.4*WTH.r)*(isWinter()?.8:1);
+const wxPour=()=>(1-.25*WTH.r)*(isWinter()?.5:1);
+const MPON2=()=>typeof MP!=='undefined'&&MP.on;
+const AMHOST2=()=>!MPON2()||mpIsHost();
+/* ortak işler: her iş iki ayrı görev (A/B), iki araç; ikisi bitince ödeme */
+const ORT=[{id:'yol',n:'Yeni Yol Yapımı',pay:4200,A:'gr',B:'rol'},{id:'kop',n:'Köprü Yapımı',pay:5200,A:'crn',B:'pmp'},{id:'apt',n:'Apartman Temeli',pay:6000,A:'doz',B:'tas'}];
+ORT.forEach(o=>['A','B'].forEach(l=>{const b=TASKS.find(t=>t.id===o[l]);TASKS.push(Object.assign({},b,{id:'o_'+o.id+'_'+l.toLowerCase(),n:o.n+' — '+(l==='A'?'1. bölüm':'2. bölüm')+' ('+b.n+')',pay:0,ort:o.id,leg:l.toLowerCase()}))}));
+const ortCur=()=>SAVE.ort&&SAVE.ort.id?ORT.find(o=>o.id===SAVE.ort.id):null;
+function ortStart(id){const o=ORT.find(x=>x.id===id);SAVE.ort={id,a:0,b:0,paid:0,pay:o.pay};toast('🤝 Ortak iş başladı: '+o.n,2500)}
+/* ihale */
+const RIV=['Yıldız İnşaat','Kaya Yapı','Demir Müteahhitlik'];
+const BIDS=[['Düşük teklif (−15%)',.85,.8],['Normal teklif',1,.55],['Yüksek teklif (+15%)',1.15,.3]];
+const ihNo=()=>Math.floor((SAVE.day-1)/4);
+function ihGen(){
+  if(!AMHOST2())return;if(SAVE.ih&&SAVE.ih.no===ihNo())return;
+  const pool=TASKS.filter(t=>!t.ort);const pick=[];while(pick.length<3){const t=pool[Math.floor(Math.random()*pool.length)];if(!pick.includes(t))pick.push(t)}
+  const o={no:ihNo()};['a','b','c'].forEach((k,i)=>o[k]={t:pick[i].id,b:Math.round(pick[i].pay*payMul()),x:0});SAVE.ih=o;
+  toast('📑 Yeni ihaleler açıldı (Şirket > İhale)',3000);
+}
+const ihOn=()=>SAVE.ihc&&SAVE.ihc.t;
+function ihBid(k,bi){
+  const e=SAVE.ih[k];if(!e||e.x||ihOn())return;const B=BIDS[bi];e.x=1;
+  if(Math.random()<B[2]){SAVE.ihc={t:e.t,pay:Math.round(e.b*1.4*B[1]),due:SAVE.day+3};toast('🏆 İhaleyi kazandınız! Son gün: '+SAVE.ihc.due,3500);SND.ok()}
+  else{toast('İhaleyi '+RIV[Math.floor(Math.random()*3)]+' kazandı',3000);SAVE.ihs=SAVE.ihs||{};SAVE.ihs.l=(SAVE.ihs.l||0)+1}
+}
+{const _ta=taskAdvance;taskAdvance=function(){const T=G.task;const fin=T&&T.i+1>=T.steps.length;const d=T&&T.def;_ta();
+  if(!fin||!d)return;
+  if(d.ort&&SAVE.ort&&SAVE.ort.id===d.ort){SAVE.ort[d.leg]=1;toast('🤝 '+d.n+' bitti'+(SAVE.ort.a&&SAVE.ort.b?'':' — diğer bölüm bekleniyor'),3000)}
+  const c=SAVE.ihc;if(c&&c.t&&c.t===d.id){const std=Math.round(d.pay*payMul());const late=SAVE.day>c.due;const ex=Math.round(c.pay*(late?.5:1))-std;addMoney(ex);SAVE.ihs=SAVE.ihs||{};SAVE.ihs.w=(SAVE.ihs.w||0)+1;
+    toast(late?'⏰ İhale geç teslim: yarım ödeme ('+fmt(Math.round(c.pay*.5))+')':'📑 İhale teslim! Toplam '+fmt(c.pay),4000);SAVE.ihc={t:'',pay:0,due:0}}}}
+{const _de=dayEnd;dayEnd=function(){_de();try{
+  ihGen();const c=SAVE.ihc;if(c&&c.t&&SAVE.day>c.due+2){SAVE.money=Math.max(0,SAVE.money-300);SAVE.ihc={t:'',pay:0,due:0};toast('❌ İhale süresi doldu, ceza −₺300',4000)}
+  if(seasonNo()!==((SAVE.day-2)/6|0)%4&&(SAVE.day-1)%6===0)toast(isWinter()?'❄️ Kış başladı: beton geç donar, kazı yavaşlar':'🌤️ Mevsim: '+SEASONS[seasonNo()],4000);
+}catch(e){}}}
+setInterval(()=>{if(typeof gameOn!=='undefined'&&gameOn&&!PAUSED){try{ihGen();const o=SAVE.ort;if(o&&o.id&&o.a&&o.b&&!o.paid&&AMHOST2()){o.paid=1;const p=Math.round(o.pay*payMul());addMoney(p);SAVE.tasks=(SAVE.tasks||0)+2;SAVE.stat.inc+=p;toast('🤝 Ortak iş tamam! '+fmt(p),4000);SND.ok()}}catch(e){}}},1000);
+function drawIhale(row,btn){
+  row('<b>🌦️ '+SEASONS[seasonNo()]+'</b>',null,isWinter()?'Kış: beton %50 yavaş, kazı %20 yavaş':'Yağmurda kazı %40, beton %25 yavaş');
+  const c=ihOn()?SAVE.ihc:null;
+  if(c){const d=TASKS.find(t=>t.id===c.t);row('<b>📑 Aktif ihale: '+(d?d.n:'')+'</b>',btn('BAŞLA',()=>{if(startTask(c.t)){$('shop').style.display='none';closeShopPause()}}),'Teslim '+fmt(c.pay)+' · son gün '+c.due+' (bugün '+SAVE.day+') · geç kalırsan yarısı')}
+  const o=SAVE.ih;if(!o){row('<b>İhale yok</b>',null,'Yeni dönemde açılır');return}
+  ['a','b','c'].forEach(k=>{const e=o[k];if(!e)return;const d=TASKS.find(t=>t.id===e.t);if(!d)return;
+    row('<b>'+d.n+'</b>',null,'Normal ücret '+fmt(e.b)+' · süre 3 gün'+(e.x?' · kapandı':''));
+    if(!e.x&&!c)BIDS.forEach((B,i)=>row('&nbsp;&nbsp;↳ '+B[0],btn(fmt(Math.round(e.b*1.4*B[1])),()=>{ihBid(k,i);openShop('ihale')}),'Kazanma şansı yaklaşık %'+Math.round(B[2]*100)+' (rakipler: '+RIV.join(', ')+')'))});
+  const s=SAVE.ihs||{};row('<b>Karne</b>',null,'Kazanılıp teslim edilen: '+(s.w||0)+' · kaybedilen: '+(s.l||0));
+}
+function drawOrtak(row,btn){
+  const c=ortCur();
+  row('<b>🤝 Ortak iş</b>',null,'Her iş iki bölümden oluşur; farklı araçlarla iki kişi ayrı bölümleri yapar (tek başına sırayla yapılır). İkisi bitince ödeme.');
+  if(c&&!SAVE.ort.paid){
+    row('<b>Aktif: '+c.n+'</b>',null,'Ödeme '+fmt(Math.round(c.pay*payMul())));
+    ['a','b'].forEach(l=>{const t=TASKS.find(x=>x.id==='o_'+c.id+'_'+l);const v=W.veh.find(v=>v.type===t.veh);const dn=SAVE.ort[l];
+      row('<b>'+(l==='a'?'1':'2')+'. bölüm</b> '+(dn?'✅':''),dn?null:btn(v&&v.owned?'BAŞLA':'Araç yok',()=>{if(startTask(t.id)){$('shop').style.display='none';closeShopPause()}},!(v&&v.owned)),t.n.split(' — ')[1]+' · '+t.d)});
+  }else ORT.forEach(o=>row('<b>'+o.n+'</b>',btn(fmt(Math.round(o.pay*payMul()))+' · Başlat',()=>{ortStart(o.id);openShop('ortak')}),'Bölüm 1: '+TASKS.find(t=>t.id===o.A).n+' · Bölüm 2: '+TASKS.find(t=>t.id===o.B).n));
+}
+
 /* ---------- main loop ---------- */
 const spot=new THREE.SpotLight(0xfff2cc,0,60,.5,.5,1);spot.target=new THREE.Object3D();scene.add(spot,spot.target);
 const KF=(kfs,u)=>{for(let i=0;i<kfs.length-1;i++){const a=kfs[i],b=kfs[i+1];if(u<=b[0]){const k=sm(clamp((u-a[0])/(b[0]-a[0]),0,1));return[1,2,3,4].map(j=>lerp(a[j],b[j],k))}}return kfs[kfs.length-1].slice(1)};
@@ -900,7 +959,7 @@ function updGame(dt){
   const mx=W.veh.find(v=>v.type==='mix');
   if(G.pourOn){const pc={x:J.plot.cx,z:J.plot.cz};
     if(G.stage!==1||A!==mx||Math.hypot(mx.x-pc.x,mx.z-pc.z)>Math.max(J.job.w,J.job.d)/2+8||mx.tank<=0){G.pourOn=false;if(mx.tank<=0&&G.stage===1)toast('Tank boş — santrale dön')}
-    else{const r=.5*dt;mx.tank=Math.max(0,mx.tank-r);J.found+=r;setSlab(J.house,Math.min(1,J.found/J.foundNeed));
+    else{const r=.5*dt*wxPour();mx.tank=Math.max(0,mx.tank-r);J.found+=r;setSlab(J.house,Math.min(1,J.found/J.foundNeed));
       const fx=Math.cos(mx.yaw),fz=-Math.sin(mx.yaw);const hx=mx.x-fx*4.4,hz=mx.z-fz*4.4;for(let i=0;i<2;i++)emit(hx+rnd(-.3,.3),mx.y+1.7,hz+rnd(-.3,.3),-fx*rnd(.5,1.5),rnd(-.5,.3),-fz*rnd(.5,1.5),0xa2a29a,.9);
       if(J.found>=J.foundNeed){G.pourOn=false;setSlab(J.house,1);stageTo(2);}}}
   if(AU.nodes.pour)AU.nodes.pour.g.gain.setTargetAtTime(G.pourOn?.12:0,AU.ctx.currentTime,.15);
@@ -989,14 +1048,16 @@ function openShop(tab){
   const btn=(t,f,dis)=>{const b=document.createElement('button');b.className='go';b.textContent=t;b.disabled=!!dis;b.onclick=()=>{f();SND.click()};return b};
   L.innerHTML='';
   const tabs=document.createElement('div');tabs.className='seg';tabs.style.cssText='display:flex;margin-bottom:8px;overflow-x:auto';
-  [['gorev','Görevler'],['arac','Araçlar'],['kadro','Personel'],['gelis','Geliştirme'],['durum','Durum']].forEach(([k,n])=>{const b=document.createElement('button');b.textContent=n;if(k===COTAB)b.classList.add('sel');b.onclick=()=>openShop(k);tabs.appendChild(b)});L.appendChild(tabs);
+  [['gorev','Görevler'],['arac','Araçlar'],['kadro','Personel'],['gelis','Geliştirme'],['ihale','İhale'],['ortak','Ortak İş'],['durum','Durum']].forEach(([k,n])=>{const b=document.createElement('button');b.textContent=n;if(k===COTAB)b.classList.add('sel');b.onclick=()=>openShop(k);tabs.appendChild(b)});L.appendChild(tabs);
   row('<b>Paran</b>',(()=>{const s=document.createElement('b');s.style.color='#ffd24a';s.textContent=fmt(SAVE.money);return s})());
   if(COTAB==='gorev'){
     if(G.task)row(`<b>Aktif görev: ${G.task.def.n}</b>`,btn('İptal',()=>{G.task=null;hudDirty=true;openShop()}),`${G.task.i}/${G.task.steps.length}`);
-    TASKS.forEach(t=>{const v=W.veh.find(v=>v.type===t.veh);row(`<b>${t.n}</b>`,btn(v&&v.owned?'BAŞLA':'Araç yok',()=>{if(startTask(t.id)){$('shop').style.display='none';closeShopPause()}},!(v&&v.owned)||G.task===undefined&&false),`${t.d} · ${fmt(t.pay*payMul())} · ${MACH[t.veh].name}`)});
+    TASKS.filter(t=>!t.ort).forEach(t=>{const v=W.veh.find(v=>v.type===t.veh);row(`<b>${t.n}</b>`,btn(v&&v.owned?'BAŞLA':'Araç yok',()=>{if(startTask(t.id)){$('shop').style.display='none';closeShopPause()}},!(v&&v.owned)||G.task===undefined&&false),`${t.d} · ${fmt(t.pay*payMul())} · ${MACH[t.veh].name}`)});
     if(SAVE.kat){Object.keys(SAVE.kat).sort((a,b)=>(SAVE.kat[b].kz||0)-(SAVE.kat[a].kz||0)).forEach(n=>{const e=SAVE.kat[n];row('👷 <b>'+n+'</b>',(()=>{const s=document.createElement('b');s.textContent=(e.ev||0)+' ev · '+fmt(e.kz||0);return s})(),'Ortak şirkete katkısı')})}
     row('<b>Ev inşaatı</b>',btn(G.task?'Göreve dön':'Ev işine dön',()=>{G.task=null;hudDirty=true;$('shop').style.display='none';closeShopPause()}),SAVE.done>=JOBS.length?'Tüm evler bitti':'Sıradaki: '+JOBS[Math.min(SAVE.done,JOBS.length-1)].n);
   }
+  if(COTAB==='ihale')drawIhale(row,btn);
+  if(COTAB==='ortak')drawOrtak(row,btn);
   if(COTAB==='arac'){
     row('<b>Ekskavatör, Mikser, Kamyon</b>',null,'Şirketin temel araçları');
     Object.keys(MACH).forEach(k=>{const M=MACH[k],v=W.veh.find(v=>v.type===k);const own=v&&v.owned;
@@ -1304,7 +1365,7 @@ function MPinit(ad){
     skey:()=>GMODE==='mp'?'sehirkurma_mp':'sehirkurma1',
     isNum:p=>/^(money|tasks|stat\/|kat\/)/.test(p),
     hostOnly:p=>p==='day',
-    flat(){const o={};['money','tasks','done','staff','day'].forEach(k=>o[k]=SAVE[k]);['up','own','stat','kat'].forEach(g=>walk(SAVE[g],g+'/',o));
+    flat(){const o={};['money','tasks','done','staff','day'].forEach(k=>o[k]=SAVE[k]);['up','own','stat','kat','ort','ih','ihc','ihs'].forEach(g=>walk(SAVE[g],g+'/',o));
       const J=G.job;if(J){const k='job/'+J.idx+'/';J.targets.forEach((t,i)=>{o[k+'f/'+i]=Math.round(Math.min(1,t.f)*100)});o[k+'found']=Math.round(J.found*100);o[k+'wall']=J.wall;o[k+'stage']=G.stage}
       return o},
     get:p=>gp(SAVE,p),
